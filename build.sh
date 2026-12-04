@@ -24,7 +24,11 @@ zipalign -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
 # Signing key: from CI secrets if given, else a local keystore.jks (created on first run).
 KS_PASS=${KEYSTORE_PASSWORD:-foldersorter}
 if [ -n "${KEYSTORE_BASE64:-}" ]; then
-    echo "$KEYSTORE_BASE64" | base64 -d > "$OUT/release.jks"
+    # Strip spaces/line breaks that sneak in when pasting (e.g. Windows CRLF).
+    if ! printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$OUT/release.jks" 2>/dev/null; then
+        echo "ERROR: KEYSTORE_BASE64 isn't valid base64. Re-copy it from keystore.jks." >&2
+        exit 1
+    fi
     KS="$OUT/release.jks"
 else
     KS=keystore.jks
@@ -34,6 +38,10 @@ else
             -alias app -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Folder Sorter" >/dev/null 2>&1
     fi
+fi
+if ! keytool -list -keystore "$KS" -storepass "$KS_PASS" >/dev/null 2>&1; then
+    echo "ERROR: the keystore password is wrong, or the file isn't a keystore." >&2
+    exit 1
 fi
 apksigner sign --ks "$KS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
     --ks-key-alias app --out FolderSorter.apk "$OUT/aligned.apk"
