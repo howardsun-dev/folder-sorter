@@ -1,0 +1,45 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # needed to create releases on tags
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Android build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y aapt dalvik-exchange apksigner zipalign android-sdk-platform-23
+
+      - name: Build
+        env:
+          # Set these in Settings > Secrets and variables > Actions.
+          # Without them (e.g. pull requests from forks) the APK is signed with a throwaway key.
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: ./build.sh
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FolderSorter-apk
+          path: FolderSorter.apk
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp FolderSorter.apk "FolderSorter-${GITHUB_REF_NAME}.apk"
+          gh release create "$GITHUB_REF_NAME" "FolderSorter-${GITHUB_REF_NAME}.apk" \
+            --title "Folder Sorter ${GITHUB_REF_NAME}" --generate-notes
