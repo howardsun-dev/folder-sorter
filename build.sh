@@ -45,5 +45,5 @@ if ! keytool -list -keystore "$KS" -storepass "$KS_PASS" >/dev/null 2>&1; then
 fi
 apksigner sign --ks "$KS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" \
     --ks-key-alias app --out FolderSorter.apk "$OUT/aligned.apk"
-apksigner verify --verbose FolderSorter.apk | head -5
+apksigner verify --verbose --print-certs FolderSorter.apk | grep -E "^Verifie|SHA-256"
 echo "Built $(pwd)/FolderSorter.apk"
