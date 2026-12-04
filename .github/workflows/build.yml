@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  release:
+    types: [published]
   pull_request:
   workflow_dispatch:
 
@@ -40,6 +42,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp FolderSorter.apk "FolderSorter-${GITHUB_REF_NAME}.apk"
-          gh release create "$GITHUB_REF_NAME" "FolderSorter-${GITHUB_REF_NAME}.apk" \
-            --title "Folder Sorter ${GITHUB_REF_NAME}" --generate-notes
+          APK="FolderSorter-${GITHUB_REF_NAME}.apk"
+          cp FolderSorter.apk "$APK"
+          # The release may already exist if it was created on github.com; then just attach the APK.
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --title "Folder Sorter ${GITHUB_REF_NAME}" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
